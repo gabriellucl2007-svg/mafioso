@@ -1,11 +1,11 @@
 name: Manter banco de dados ativo
 
-# Roda sozinho a cada 3 dias (e dá pra rodar na mão: aba Actions > Run workflow).
+# Roda sozinho todo dia (e dá pra rodar na mão: aba Actions > Run workflow).
 # Faz uma leitura simples no banco pra ele não pausar por inatividade.
 # Se o banco NÃO responder 200, o job fica VERMELHO (aí você sabe que algo está errado).
 on:
   schedule:
-    - cron: '0 12 */3 * *'
+    - cron: '0 12 * * *'
   workflow_dispatch:
 
 jobs:
@@ -14,13 +14,20 @@ jobs:
     steps:
       - name: Ping no banco
         run: |
-          # chave "anon" é PÚBLICA (a mesma do supabase-config.js) — não é segredo
+          # chave "anon" é PÚBLICA (a mesma do supabase-config.js) — não é segredo.
+          # Se este job ficar vermelho por mais de 1 dia, o projeto pode estar
+          # pausado no Supabase: um ping REST não acorda um projeto pausado,
+          # é preciso restaurar no painel do Supabase. O GitHub também
+          # desativa agendamentos após 60 dias sem nenhum push no repositório.
           KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind4dmFla3JyeGZhZnhsaXJpZ3lhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMwOTI0MzIsImV4cCI6MjA5ODY2ODQzMn0.uhTZ71SqFwJJ9pOrZ5su8o1JzcGiNpS6iCFEWvQWJHE"
-          status=$(curl -s -o /dev/null -w "%{http_code}" \
-            "https://wxvaekrrxfafxlirigya.supabase.co/rest/v1/servicos?select=id&limit=1" \
-            -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
-          echo "Resposta do banco: $status"
-          if [ "$status" != "200" ]; then
-            echo "ERRO: o banco não respondeu 200"
-            exit 1
-          fi
+          status=""
+          for tentativa in 1 2 3; do
+            status=$(curl -s --max-time 60 -o /dev/null -w "%{http_code}" \
+              "https://wxvaekrrxfafxlirigya.supabase.co/rest/v1/servicos?select=id&limit=1" \
+              -H "apikey: $KEY" -H "Authorization: Bearer $KEY" || true)
+            echo "Tentativa $tentativa — resposta do banco: $status"
+            if [ "$status" = "200" ]; then exit 0; fi
+            sleep 10
+          done
+          echo "ERRO: o banco não respondeu 200 após 3 tentativas"
+          exit 1

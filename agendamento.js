@@ -111,7 +111,7 @@ async function atualizarHorariosDisponiveis() {
 
   if (error) {
     console.error(error);
-    turnoSelect.innerHTML = `<span class="horario-aviso">Não deu pra carregar os horários. Tenta de novo.</span>`;
+    turnoSelect.innerHTML = `<span class="horario-aviso">Não foi possível carregar os horários. Tente novamente.</span>`;
     return;
   }
 
@@ -167,6 +167,16 @@ if (servicoSelect) {
 }
 
 /* ---------- ENVIAR AGENDAMENTO ---------- */
+// Validação simples de e-mail e telefone — não só "está vazio".
+function emailValido(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+}
+
+function telefoneValido(telefone) {
+  const digitos = telefone.replace(/\D/g, "");
+  return digitos.length >= 10 && digitos.length <= 11;
+}
+
 if (form) {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -186,24 +196,40 @@ if (form) {
     const barbeiroId = barbeiroSelect ? barbeiroSelect.value : null;
     const barbeiroNome = barbeiroSelect ? barbeiroSelect.selectedOptions[0]?.textContent : "";
 
-    if (!nome || !telefone || !email) {
-      mostrarMsg("Preencha nome, telefone e e-mail.", false);
+    if (!nome) {
+      mostrarMsg("Preencha seu nome.", false, document.getElementById("nome"));
+      return;
+    }
+    if (!telefone) {
+      mostrarMsg("Preencha seu telefone.", false, document.getElementById("telefone"));
+      return;
+    }
+    if (!telefoneValido(telefone)) {
+      mostrarMsg("Digite um telefone válido, com DDD.", false, document.getElementById("telefone"));
+      return;
+    }
+    if (!email) {
+      mostrarMsg("Preencha seu e-mail.", false, document.getElementById("email"));
+      return;
+    }
+    if (!emailValido(email)) {
+      mostrarMsg("Digite um e-mail válido.", false, document.getElementById("email"));
       return;
     }
     if (!barbeiroId) {
-      mostrarMsg("Escolha um barbeiro.", false);
+      mostrarMsg("Escolha um barbeiro.", false, barbeiroSelect);
       return;
     }
     if (!servicoId) {
-      mostrarMsg("Escolha um serviço.", false);
+      mostrarMsg("Escolha um serviço.", false, servicoSelect);
       return;
     }
     if (!dataSelecionada) {
-      mostrarMsg("Escolha uma data no calendário.", false);
+      mostrarMsg("Escolha uma data no calendário.", false, calGrid);
       return;
     }
     if (!horaSelecionada) {
-      mostrarMsg("Escolha um horário disponível.", false);
+      mostrarMsg("Escolha um horário disponível.", false, turnoSelect);
       return;
     }
 
@@ -228,7 +254,7 @@ if (form) {
         mostrarMsg("Esse horário acabou de ser reservado por outra pessoa. Escolha outro.", false);
         atualizarHorariosDisponiveis();
       } else {
-        mostrarMsg("Não deu pra enviar agora. Tenta de novo em instantes.", false);
+        mostrarMsg("Não foi possível enviar agora. Tente novamente em instantes.", false);
       }
       btn.disabled = false;
       return;
@@ -255,6 +281,7 @@ if (form) {
 
     formMsg.innerHTML = `<p>Agendamento confirmado! Te esperamos por aqui. 💈</p>${avisoHTML}`;
     formMsg.classList.add("success");
+    formMsg.classList.remove("error");
     form.reset();
     dataSelecionada = null;
     horaSelecionada = null;
@@ -271,10 +298,15 @@ function escapeHTMLLeve(str) {
   return String(str ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 }
 
-function mostrarMsg(texto, sucesso) {
+function mostrarMsg(texto, sucesso, campo) {
   if (!formMsg) return;
   formMsg.textContent = texto;
   formMsg.classList.toggle("success", !!sucesso);
+  formMsg.classList.toggle("error", !sucesso);
+  if (!sucesso && campo) {
+    campo.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (typeof campo.focus === "function") campo.focus({ preventScroll: true });
+  }
 }
 
 /* ---------- VOCÊ JÁ AGENDOU? (BUSCA POR E-MAIL) ---------- */
@@ -296,12 +328,12 @@ async function buscarPorEmail() {
 
   if (error) {
     console.error(error);
-    planoResultados.innerHTML = `<p class="plano-vazio">Erro ao buscar. Tenta novamente.</p>`;
+    planoResultados.innerHTML = `<p class="plano-vazio">Erro ao buscar. Tente novamente.</p>`;
     return;
   }
 
   if (!data || !data.length) {
-    planoResultados.innerHTML = `<p class="plano-vazio">Nenhum agendamento encontrado pra esse e-mail.</p>`;
+    planoResultados.innerHTML = `<p class="plano-vazio">Nenhum agendamento encontrado para esse e-mail.</p>`;
     return;
   }
 
@@ -334,7 +366,7 @@ async function buscarPorEmail() {
 
       if (error || !sucesso) {
         console.error(error);
-        alert("Não foi possível cancelar. Tenta de novo ou chama a barbearia.");
+        alert("Não foi possível cancelar. Tente novamente ou fale com a barbearia.");
         btn.disabled = false;
         btn.textContent = "Cancelar agendamento";
       } else {

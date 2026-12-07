@@ -51,6 +51,34 @@ const DIAS_SEMANA = ["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sá
 let agendamentosCache = [];
 let barbeirosCache = [];
 let servicosCache = [];
+let agendamentosPagina = 0;
+let agendamentosTemMais = false;
+const AGENDAMENTOS_POR_PAGINA = 50;
+
+function normalizarSlug(texto) {
+  return (texto || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
+function validarArquivoImagem(arquivo) {
+  if (!arquivo) return "Nenhum arquivo selecionado.";
+  const tipos = ["image/jpeg", "image/png", "image/webp"];
+  const extensao = (arquivo.name.split(".").pop() || "").toLowerCase();
+  if (!tipos.includes(arquivo.type) && !["jpg", "jpeg", "png", "webp"].includes(extensao)) return "Envie uma foto em JPG, PNG ou WebP.";
+  if (arquivo.size > 5 * 1024 * 1024) return "A foto deve ter no máximo 5 MB.";
+  return null;
+}
+
+function sanitizarNomeArquivo(nome) {
+  const partes = (nome || "foto").split(".");
+  const ext = partes.length > 1 ? partes.pop().toLowerCase() : "";
+  const base = partes.join(".").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/-+/g, "-").replace(/^-+|-+$/g, "") || "foto";
+  return ext ? `${base}.${ext}` : base;
+}
+
+function debounce(fn, ms) {
+  let t;
+  return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
+}
 
 // Data de hoje no fuso LOCAL do navegador (não em UTC — em UTC, depois das
 // 21h no Brasil o sistema achava que já era o dia seguinte).
@@ -143,7 +171,7 @@ async function carregarTudo() {
   await Promise.all([carregarServicos(), carregarBarbeiros(), carregarGaleria()]);
   await carregarAgendamentos();
   await carregarConfig();
-  renderRelatorios();
+  await renderRelatorios();
 }
 
 /* ===================================================================
@@ -164,19 +192,28 @@ abas.forEach(btn => {
    AGENDAMENTOS
    =================================================================== */
 
-function atualizarResumo(todos) {
+// Estatísticas por contagem no banco (head:true), não pela página carregada:
+// com paginação, o cache só tem 50 agendamentos e os totais ficariam errados.
+async function carregarResumo() {
   const hoje = hojeISO();
   const mesAtual = hoje.slice(0, 7);
-
-  const doDia = todos.filter(a => a.data === hoje);
-  const pendentes = todos.filter(a => a.status === "pendente");
-  const confirmadosHoje = doDia.filter(a => a.status === "confirmado");
-  const doMes = todos.filter(a => a.data.slice(0, 7) === mesAtual);
-
-  statHoje.textContent = doDia.length;
-  statPendentes.textContent = pendentes.length;
-  statConfirmados.textContent = confirmadosHoje.length;
-  statMes.textContent = doMes.length;
+  const [ano, mes] = mesAtual.split("-").map(Number);
+  const inicioMes = `${mesAtual}-01`;
+  const fimMes = mes === 12 ? `${ano + 1}-01-01` : `${ano}-${String(mes + 1).padStart(2, "0")}-01`;
+  try {
+    const [rHoje, rPend, rConf, rMes] = await Promise.all([
+      supabase.from("agendamentos").select("id", { count: "exact", head: true }).eq("data", hoje),
+      supabase.from("agendamentos").select("id", { count: "exact", head: true }).eq("status", "pendente"),
+      supabase.from("agendamentos").select("id", { count: "exact", head: true }).eq("data", hoje).eq("status", "confirmado"),
+      supabase.from("agendamentos").select("id", { count: "exact", head: true }).gte("data", inicioMes).lt("data", fimMes),
+    ]);
+    if (rHoje.count != null) statHoje.textContent = rHoje.count;
+    if (rPend.count != null) statPendentes.textContent = rPend.count;
+    if (rConf.count != null) statConfirmados.textContent = rConf.count;
+    if (rMes.count != null) statMes.textContent = rMes.count;
+  } catch (e) {
+    console.error(e);
+  }
 }
 
 function itemHTML(item) {
@@ -227,11 +264,21 @@ function renderLista(agendamentos) {
 
   lista.querySelectorAll(".action-btn[data-acao]").forEach(btn => {
     btn.addEventListener("click", async () => {
-      const { error } = await supabase.from("agendamentos").update({ status: btn.dataset.acao }).eq("id", btn.dataset.id);
-      if (error) { console.error(error); alert("Não foi possível atualizar o status."); }
-      else carregarAgendamentos();
+      if (btn.dataset.acao === "cancelado" && !confirm("Cancelar este agendamento?")) return;
+      const botoes = btn.closest(".admin-item-actions").querySelectorAll("button");
+      botoes.forEach(b => { b.disabled = true; });
+      try {
+        const { error } = await supabase.from("agendamentos").update({ status: btn.dataset.acao }).eq("id", btn.dataset.id);
+        if (error) { console.error(error); alert("Não foi possível atualizar o status."); }
+        else await carregarAgendamentos();
+      } finally {
+        botoes.forEach(b => { b.disabled = false; });
+      }
     });
   });
+
+  const btnMais = document.getElementById("btnCarregarMais");
+  if (btnMais) btnMais.style.display = agendamentosTemMais ? "" : "none";
 
   lista.querySelectorAll(".admin-del-btn").forEach(btn => {
     btn.addEventListener("click", async () => {
@@ -267,35 +314,68 @@ function aplicarFiltrosLocais(agendamentos) {
   return resultado;
 }
 
-async function carregarAgendamentos() {
-  lista.innerHTML = `<p class="plano-vazio">Carregando agendamentos...</p>`;
+async function carregarAgendamentos(reset = true) {
+  if (reset) {
+    agendamentosPagina = 0;
+    agendamentosCache = [];
+    agendamentosTemMais = false;
+    lista.innerHTML = `<p class="plano-vazio">Carregando agendamentos...</p>`;
+  }
+  const inicio = agendamentosPagina * AGENDAMENTOS_POR_PAGINA;
+  const fim = inicio + AGENDAMENTOS_POR_PAGINA - 1;
 
-  const { data: agendamentos, error } = await supabase
-    .from("agendamentos")
-    .select("*")
+  // Filtros de data/status/barbeiro vão para o banco; só o texto continua
+  // sendo refinado no navegador, sobre as páginas já carregadas.
+  let consulta = supabase.from("agendamentos").select("*", { count: "exact" });
+  const statusFiltro = filtroStatus.value;
+  if (statusFiltro && statusFiltro !== "todos") consulta = consulta.eq("status", statusFiltro);
+  const barbeiroFiltro = filtroBarbeiro.value;
+  if (barbeiroFiltro && barbeiroFiltro !== "todos") consulta = consulta.eq("barbeiro_id", barbeiroFiltro);
+  const dataFiltro = filtroData.value;
+  if (dataFiltro) consulta = consulta.eq("data", dataFiltro);
+  const termoBusca = buscaTexto.value.trim().toLowerCase().replace(/[%_,\\]/g, "").replace(/,/g, " ");
+  if (termoBusca) consulta = consulta.or(`nome.ilike.%${termoBusca}%,telefone.ilike.%${termoBusca}%,email.ilike.%${termoBusca}%`);
+
+  const { data: agendamentos, error, count } = await consulta
     .order("data", { ascending: true })
-    .order("hora", { ascending: true });
+    .order("hora", { ascending: true })
+    .range(inicio, fim);
 
   if (error) {
-    lista.innerHTML = `<p class="plano-vazio">Erro ao carregar agendamentos.</p>`;
+    if (reset) lista.innerHTML = `<p class="plano-vazio">Erro ao carregar agendamentos.</p>`;
     console.error(error);
     return;
   }
 
-  agendamentosCache = agendamentos || [];
-  atualizarResumo(agendamentosCache);
+  const pagina = agendamentos || [];
+  agendamentosCache = reset ? pagina : agendamentosCache.concat(pagina);
+  agendamentosTemMais = count != null ? (inicio + pagina.length) < count : pagina.length === AGENDAMENTOS_POR_PAGINA;
   renderLista(aplicarFiltrosLocais(agendamentosCache));
-  renderRelatorios();
+  await carregarResumo();
+  await renderRelatorios();
 }
 
-filtroStatus.addEventListener("change", () => renderLista(aplicarFiltrosLocais(agendamentosCache)));
-filtroBarbeiro.addEventListener("change", () => renderLista(aplicarFiltrosLocais(agendamentosCache)));
-filtroData.addEventListener("change", () => renderLista(aplicarFiltrosLocais(agendamentosCache)));
-buscaTexto.addEventListener("input", () => renderLista(aplicarFiltrosLocais(agendamentosCache)));
-btnAtualizar.addEventListener("click", carregarAgendamentos);
+const btnCarregarMais = document.getElementById("btnCarregarMais");
+if (btnCarregarMais) {
+  btnCarregarMais.addEventListener("click", async () => {
+    if (btnCarregarMais.disabled) return;
+    btnCarregarMais.disabled = true;
+    btnCarregarMais.textContent = "Carregando...";
+    agendamentosPagina += 1;
+    await carregarAgendamentos(false);
+    btnCarregarMais.disabled = false;
+    btnCarregarMais.textContent = "Carregar mais";
+  });
+}
+
+filtroStatus.addEventListener("change", () => carregarAgendamentos());
+filtroBarbeiro.addEventListener("change", () => carregarAgendamentos());
+filtroData.addEventListener("change", () => carregarAgendamentos());
+buscaTexto.addEventListener("input", debounce(() => carregarAgendamentos(), 300));
+btnAtualizar.addEventListener("click", () => carregarAgendamentos());
 btnHoje.addEventListener("click", () => {
   filtroData.value = hojeISO();
-  renderLista(aplicarFiltrosLocais(agendamentosCache));
+  carregarAgendamentos();
 });
 
 /* ===================================================================
@@ -348,11 +428,40 @@ function renderRanking(elementoId, pares, limite = 5) {
   `).join("");
 }
 
-function renderRelatorios() {
+async function renderRelatorios() {
   if (!document.getElementById("relFaturamento")) return;
 
+  const mostrarIndisponivel = () => {
+    document.getElementById("relFaturamento").textContent = "não foi possível carregar";
+    document.getElementById("relTotalMes").textContent = "–";
+    document.getElementById("relTicketMedio").textContent = "–";
+    document.getElementById("relCancelamento").textContent = "–";
+    ["relServicos", "relBarbeiros", "relHorarios"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = `<p class="plano-vazio" style="padding:24px;">Não foi possível carregar os relatórios.</p>`;
+    });
+  };
+
+  // Sem a lista de serviços não dá para precificar: mostrar indisponível
+  // em vez de um faturamento de R$ 0 errado e silencioso.
+  if (!servicosCache.length) { mostrarIndisponivel(); return; }
+
   const mesAtual = hojeISO().slice(0, 7);
-  const doMes = agendamentosCache.filter(a => (a.data || "").slice(0, 7) === mesAtual);
+  const [anoRel, mesRel] = mesAtual.split("-").map(Number);
+  const inicioMes = `${mesAtual}-01`;
+  const fimMes = mesRel === 12 ? `${anoRel + 1}-01-01` : `${anoRel}-${String(mesRel + 1).padStart(2, "0")}-01`;
+  let doMes;
+  try {
+    const { data, error } = await supabase.from("agendamentos")
+      .select("id,data,status,servico,servico_id,barbeiro,hora")
+      .gte("data", inicioMes).lt("data", fimMes);
+    if (error) throw error;
+    doMes = data || [];
+  } catch (e) {
+    console.error(e);
+    mostrarIndisponivel();
+    return;
+  }
 
   const cancelados = doMes.filter(a => a.status === "cancelado");
   const naoCancelados = doMes.filter(a => a.status !== "cancelado");
@@ -471,11 +580,22 @@ function ligarEventosServicos() {
 }
 
 btnNovoServico.addEventListener("click", async () => {
-  const { error } = await supabase.from("servicos").insert([{
+  const { data, error } = await supabase.from("servicos").insert([{
     nome: "Novo serviço", preco: 0, duracao_minutos: 40, ativo: false, ordem: servicosCache.length + 1
-  }]);
+  }]).select().single();
   if (error) { console.error(error); alert("Não foi possível criar o serviço."); return; }
   await carregarServicos();
+  if (data && data.id) {
+    const cardNovo = listaServicos.querySelector(`.crud-card[data-id="${data.id}"]`);
+    if (cardNovo) {
+      const formNovo = cardNovo.querySelector(".crud-form");
+      if (formNovo) {
+        formNovo.style.display = "grid";
+        formNovo.querySelector(".f-nome")?.focus();
+        cardNovo.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }
+  }
 });
 
 /* ===================================================================
@@ -586,7 +706,9 @@ function ligarEventosBarbeiros() {
       let foto_url;
       const arquivo = form.querySelector(".f-foto").files[0];
       if (arquivo) {
-        const caminho = `${id}-${Date.now()}-${arquivo.name}`;
+        const erroFoto = validarArquivoImagem(arquivo);
+        if (erroFoto) { msg.textContent = erroFoto; return; }
+        const caminho = `${id}-${Date.now()}-${sanitizarNomeArquivo(arquivo.name)}`;
         const { error: erroUpload } = await supabase.storage.from("barbeiros").upload(caminho, arquivo, { upsert: true });
         if (erroUpload) {
           console.error(erroUpload);
@@ -599,9 +721,14 @@ function ligarEventosBarbeiros() {
 
       const tags = form.querySelector(".f-tags").value.split(",").map(t => t.trim()).filter(Boolean);
 
+      const slugNovo = normalizarSlug(form.querySelector(".f-slug").value);
+      if (!slugNovo) { msg.textContent = "Informe um identificador válido para a URL."; return; }
+      const { data: slugExistente } = await supabase.from("barbeiros").select("id").eq("slug", slugNovo).neq("id", id).limit(1);
+      if (slugExistente && slugExistente.length) { msg.textContent = "Já existe um barbeiro com esse identificador."; return; }
+
       const payload = {
         nome: form.querySelector(".f-nome").value.trim(),
-        slug: form.querySelector(".f-slug").value.trim().toLowerCase().replace(/\s+/g, "-"),
+        slug: slugNovo,
         especialidade: form.querySelector(".f-especialidade").value.trim(),
         whatsapp: form.querySelector(".f-whatsapp").value.trim(),
         frase: form.querySelector(".f-frase").value.trim(),
@@ -621,16 +748,21 @@ function ligarEventosBarbeiros() {
 
 btnNovoBarbeiro.addEventListener("click", async () => {
   const nome = prompt("Nome do novo barbeiro:");
-  if (!nome) return;
-  const slug = nome.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "-");
+  if (nome == null) return;
+  const nomeLimpo = nome.trim();
+  if (nomeLimpo.length < 2) { alert("Informe o nome do barbeiro."); return; }
+  const slug = normalizarSlug(nomeLimpo);
+  if (!slug) { alert("Não foi possível criar um identificador a partir desse nome."); return; }
+  const { data: slugExistente } = await supabase.from("barbeiros").select("id").eq("slug", slug).limit(1);
+  if (slugExistente && slugExistente.length) { alert("Já existe um barbeiro com esse identificador."); return; }
 
   const { data, error } = await supabase.from("barbeiros").insert([{
-    nome: nome.trim(), slug, ativo: false, ordem: barbeirosCache.length + 1
+    nome: nomeLimpo, slug, ativo: false, ordem: barbeirosCache.length + 1
   }]).select().single();
 
   if (error) { console.error(error); alert("Não foi possível criar. Talvez já exista um barbeiro com esse nome."); return; }
 
-  // Cria uma semana padrão (fechado todos os dias, o admin ajusta depois)
+  // Cria uma semana padrão (seg–sáb aberto 08h–18h, domingo fechado; o admin ajusta depois)
   const linhas = [0,1,2,3,4,5,6].map(dia => ({ barbeiro_id: data.id, dia_semana: dia, trabalha: dia >= 1 && dia <= 6, abre: "08:00", fecha: "18:00" }));
   await supabase.from("barbeiro_horarios").insert(linhas);
 
@@ -649,7 +781,12 @@ async function carregarHorariosBarbeiro(barbeiroId, form) {
     .eq("barbeiro_id", barbeiroId)
     .order("dia_semana", { ascending: true });
 
-  if (error) { console.error(error); wrap.innerHTML = "Erro ao carregar horários."; return; }
+  if (error) {
+    console.error(error);
+    wrap.innerHTML = `<p class="plano-vazio">Erro ao carregar horários.</p><button type="button" class="btn-xs btn-tentar-horarios">Tentar de novo</button>`;
+    wrap.querySelector(".btn-tentar-horarios").addEventListener("click", () => carregarHorariosBarbeiro(barbeiroId, form));
+    return;
+  }
 
   const porDia = {};
   (data || []).forEach(h => { porDia[h.dia_semana] = h; });
@@ -710,10 +847,15 @@ async function carregarIndisponibilidades(barbeiroId, form) {
     .eq("barbeiro_id", barbeiroId)
     .order("data_inicio", { ascending: true });
 
-  if (error) { console.error(error); listaEl.innerHTML = "Erro ao carregar."; return; }
+  if (error) {
+    console.error(error);
+    listaEl.innerHTML = `<p class="plano-vazio">Erro ao carregar.</p><button type="button" class="btn-xs btn-tentar-indisp">Tentar de novo</button>`;
+    listaEl.querySelector(".btn-tentar-indisp").addEventListener("click", () => carregarIndisponibilidades(barbeiroId, form));
+    return;
+  }
 
   if (!data || !data.length) {
-    listaEl.innerHTML = `<p class="plano-vazio" style="padding:20px;">Nenhuma folga ou férias marcada.</p>`;
+    listaEl.innerHTML = `<p class="plano-vazio" style="padding:20px;">Nenhuma folga ou férias marcadas.</p>`;
   } else {
     listaEl.innerHTML = data.map(ind => `
       <div class="indisp-item" data-id="${ind.id}">
@@ -724,8 +866,10 @@ async function carregarIndisponibilidades(barbeiroId, form) {
 
     listaEl.querySelectorAll(".ind-del").forEach(btn => {
       btn.addEventListener("click", async () => {
+        if (!confirm("Remover esta folga/férias?")) return;
+        btn.disabled = true;
         const { error: erroDel } = await supabase.from("barbeiro_indisponibilidades").delete().eq("id", btn.closest(".indisp-item").dataset.id);
-        if (erroDel) { console.error(erroDel); alert("Não foi possível remover."); }
+        if (erroDel) { console.error(erroDel); alert("Não foi possível remover."); btn.disabled = false; }
         else carregarIndisponibilidades(barbeiroId, form);
       });
     });
@@ -810,7 +954,10 @@ inputNovaFoto.addEventListener("change", async () => {
   const arquivo = inputNovaFoto.files[0];
   if (!arquivo) return;
 
-  const caminho = `${Date.now()}-${arquivo.name}`;
+  const erroFoto = validarArquivoImagem(arquivo);
+  if (erroFoto) { alert(erroFoto); inputNovaFoto.value = ""; return; }
+
+  const caminho = `${Date.now()}-${sanitizarNomeArquivo(arquivo.name)}`;
   const { error: erroUpload } = await supabase.storage.from("galeria").upload(caminho, arquivo);
   if (erroUpload) { console.error(erroUpload); alert("Não foi possível enviar a foto."); return; }
 
@@ -853,6 +1000,21 @@ formConfig.addEventListener("submit", async (e) => {
   configMsg.textContent = "Salvando...";
   configMsg.classList.remove("success");
 
+  const nomeCfg = document.getElementById("cfgNome").value.trim();
+  const intervaloCfg = parseInt(document.getElementById("cfgIntervalo").value, 10);
+  const whatsCfg = document.getElementById("cfgWhatsapp").value.trim();
+  const abreSeg = document.getElementById("cfgSegSexAbre").value;
+  const fechaSeg = document.getElementById("cfgSegSexFecha").value;
+  const abreSab = document.getElementById("cfgSabadoAbre").value;
+  const fechaSab = document.getElementById("cfgSabadoFecha").value;
+  const erroCfg =
+    !nomeCfg ? "Informe o nome da barbearia." :
+    Number.isNaN(intervaloCfg) || intervaloCfg < 10 || intervaloCfg > 120 ? "O intervalo deve ser entre 10 e 120 minutos." :
+    (abreSeg && fechaSeg && abreSeg >= fechaSeg) ? "O horário de segunda a sexta precisa abrir antes de fechar." :
+    (abreSab && fechaSab && abreSab >= fechaSab) ? "O horário de sábado precisa abrir antes de fechar." :
+    (whatsCfg && /\D/.test(whatsCfg)) ? "O WhatsApp deve ter só números, com DDD e país." : "";
+  if (erroCfg) { configMsg.textContent = erroCfg; return; }
+
   const { error } = await supabase.from("configuracoes").update({
     nome_barbearia: document.getElementById("cfgNome").value.trim(),
     tagline: document.getElementById("cfgTagline").value.trim(),
@@ -861,7 +1023,7 @@ formConfig.addEventListener("submit", async (e) => {
     whatsapp: document.getElementById("cfgWhatsapp").value.trim(),
     instagram: document.getElementById("cfgInstagram").value.trim(),
     email: document.getElementById("cfgEmail").value.trim(),
-    intervalo_agendamento_minutos: parseInt(document.getElementById("cfgIntervalo").value, 10) || 40,
+    intervalo_agendamento_minutos: intervaloCfg,
     seg_sex_abre: document.getElementById("cfgSegSexAbre").value,
     seg_sex_fecha: document.getElementById("cfgSegSexFecha").value,
     sabado_abre: document.getElementById("cfgSabadoAbre").value,

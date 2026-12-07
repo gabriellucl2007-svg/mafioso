@@ -312,7 +312,7 @@ header{
 /* ============ SERVIÇOS ============ */
 .servicos-grid{
   display:grid;
-  grid-template-columns:repeat(3,1fr);
+  grid-template-columns:repeat(auto-fill,minmax(280px,1fr));
   gap:1px;
   background:var(--line-soft);
   border:1px solid var(--line-soft);
@@ -506,6 +506,7 @@ header{
   min-height:18px;
 }
 .form-msg.success{color:#a8c99a;}
+.form-msg.error{color:#e5484d;font-weight:600;}
 .aviso-whats-btn{margin-top:14px;display:inline-flex;}
 
 .agendamento-side h3{font-size:22px;margin-bottom:26px;}
@@ -990,7 +991,8 @@ footer{
 }
 
 /* ---------- Busca ---------- */
-.admin-filtros input[type="text"]{min-width:220px;}
+.admin-filtros input[type="text"]{min-width:220px;flex:1 1 220px;max-width:100%;}
+.admin-filtros select,.admin-filtros input{max-width:100%;box-sizing:border-box;}
 
 /* ---------- Agrupamento por dia ---------- */
 .dia-grupo{margin-bottom:26px;}
@@ -1363,6 +1365,14 @@ footer{
   .admin-main{padding:36px 20px;}
 }
 
+@media (max-width:520px){
+  .admin-stats{grid-template-columns:repeat(2,1fr);gap:10px;}
+  .stat-card{padding:14px;}
+  .stat-num{font-size:28px;}
+  .admin-filtros input[type="text"]{min-width:0;flex-basis:100%;}
+  .indisp-form input[type="date"],.indisp-form input[type="text"]{flex:1 1 140px;min-width:0;}
+}
+
 /* ============ LOGO (imagem oficial) ============ */
 .logo--stack{flex-direction:column;gap:5px;}
 .logo-img{height:42px;width:auto;display:block;}
@@ -1394,3 +1404,15 @@ footer{
 .admin-main{padding-top:36px;}
 /* As abas da ADM são <section>, mas não podem herdar o espaçamento/fundo das seções da home */
 .admin-main .admin-tab-painel{padding:0;background:transparent;}
+
+/* ============ ESQUELETO DE CARREGAMENTO ============ */
+.esqueleto{position:relative;overflow:hidden;background:#1a1a1a;border-radius:6px;color:transparent !important;}
+.esqueleto::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.06),transparent);animation:esqueleto-brilho 1.4s infinite;}
+@keyframes esqueleto-brilho{from{transform:translateX(-100%);}to{transform:translateX(100%);}}
+.esqueleto-linha{display:block;height:14px;}
+.esqueleto-linha--curta{width:40%;}
+.esqueleto-linha--titulo{height:22px;width:70%;}
+.esqueleto-card{display:flex;flex-direction:column;gap:10px;}
+.esqueleto-bloco{min-height:220px;}
+.conteudo-erro{display:flex;flex-direction:column;gap:10px;align-items:flex-start;}
+@media (prefers-reduced-motion: reduce){.esqueleto::after{animation:none;}}
