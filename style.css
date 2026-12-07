@@ -1609,3 +1609,122 @@ section[id]{scroll-margin-top:88px;}
   .barbeiro-foto{height:260px;}
   .horarios-side{max-width:190px;}
 }
+
+/* ===================================================================
+   COMPACTAÇÃO MOBILE — 2ª RODADA (largura até 768px / 520px)
+   O Gabriel abriu no celular e achou tudo muito grande: a 1ª rodada
+   (logo 240px, título 44px, preço 32px, foto 300px) não bastou.
+   Esta rodada compacta TODAS as seções de forma bem mais agressiva,
+   mantendo o tema escuro, sem mudar textos, preços ou horários.
+   Fica no FIM do arquivo para vencer as regras anteriores.
+   O agendamento NÃO é tocado: nada de .form-card, campos, calendário,
+   .btn-submit, .plano-box ou agendamento.js — só o título da seção,
+   que usa a mesma regra de título de todas as seções.
+=================================================================== */
+@media (max-width:768px){
+  /* ---------- BASE: menos respiro entre seções (item 10) ---------- */
+  section{padding:44px 0;}
+  .container{padding:0 18px;}
+  .header-inner{padding:12px 18px;}
+  .logo-mark{width:30px;height:30px;}
+  .logo-top{font-size:17px;}
+
+  /* ---------- TÍTULOS DE SEÇÃO (item 2) ---------- */
+  .section-head{margin-bottom:24px;gap:20px;}
+  .section-head h2{font-size:26px;}
+  .section-note{font-size:13px;}
+
+  /* ---------- HERO (item 1) ---------- */
+  .hero{min-height:0;padding:96px 0 40px;}
+  .hero-inner{gap:24px;padding:0 18px;}
+  .hero-visual{max-width:160px;}
+  .hero-copy h1{font-size:30px;margin-bottom:14px;}
+  .hero-copy p{font-size:13.5px;margin-bottom:20px;}
+  .hero-btns{gap:10px;}
+  .hero-btns .btn{min-height:44px;padding:12px 20px;font-size:12px;}
+  .hero-btns .btn-solid{padding:12px 20px;}
+
+  /* ---------- SERVIÇOS (item 3) ---------- */
+  .servico-card{padding:18px 16px;}
+  .servico-num{font-size:11px;}
+  .servico-card h3{font-size:20px;margin:8px 0 6px;}
+  .servico-card p{font-size:13px;margin-bottom:10px;}
+  .servico-preco{font-size:24px;}
+  .servico-preco small{font-size:12px;}
+  .servico-selo{top:10px;right:10px;font-size:9px;padding:3px 8px;}
+  .servico-agendar{min-height:44px;padding:10px 16px;font-size:11.5px;}
+
+  /* ---------- EQUIPE (item 4) ---------- */
+  .equipe-grid{gap:16px;}
+  .barbeiro-foto{height:210px;}
+  .barbeiro-info{padding:14px 16px;}
+  .barbeiro-especialidade{font-size:10px;margin-bottom:4px;}
+  .barbeiro-info h3{font-size:22px;margin-bottom:4px;}
+  .barbeiro-frase{font-size:12.5px;margin-bottom:10px;}
+
+  /* ---------- DIFERENCIAL / "O CÓDIGO DA MÁFIA" (títulos, item 2) ---------- */
+  .diferencial-grid{gap:16px;}
+  .diferencial-icon{width:36px;height:36px;margin-bottom:10px;}
+  .diferencial-item h3{font-size:16px;margin-bottom:4px;}
+  .diferencial-item p{font-size:12.5px;}
+
+  /* ---------- GALERIA (item 5) ---------- */
+  .galeria-tile{aspect-ratio:1/1;}
+  .galeria-label{padding:10px;}
+  .galeria-label span{font-size:10.5px;}
+  .galeria-grid .galeria-tile:last-child:nth-child(odd){aspect-ratio:16/9;}
+
+  /* ---------- HORÁRIOS (item 6) ---------- */
+  .horarios-wrap{gap:18px;}
+  .horarios-side{max-width:150px;}
+  .horario-row{padding:14px 0;}
+  .horario-dia{font-size:14px;}
+  .horario-horas{font-size:18px;}
+
+  /* ---------- AGENDAMENTO: só o título e o lado informativo (item 7) ---------- */
+  /* .form-card, campos, calendário, .btn-submit e .plano-box: intocados. */
+  .agendamento-side h3{font-size:18px;margin-bottom:16px;}
+  .side-item{gap:12px;margin-bottom:16px;}
+  .side-item strong{font-size:13px;}
+  .side-item span{font-size:12.5px;}
+
+  /* ---------- CONTATO / MAPA (item 8) ---------- */
+  .contato-wrap{gap:28px;}
+  .contato-item{padding-bottom:16px;margin-bottom:16px;}
+  .contato-item a{font-size:14px;}
+  .contato-btns{gap:10px;}
+  .contato-btns .btn{padding:12px 18px;font-size:12px;}
+  .btn-whats{padding:12px 20px;font-size:12px;}
+  .mapa-frame{min-height:220px;}
+  .mapa-frame iframe{min-height:220px;}
+
+  /* ---------- RODAPÉ (item 8) ---------- */
+  footer{padding:40px 0 24px;}
+  .footer-top{gap:28px;padding-bottom:28px;}
+  .footer-brand .logo-top{font-size:22px;}
+  .footer-tag{font-size:12.5px;}
+  .footer-cols{gap:20px;}
+  .footer-col h4{margin-bottom:10px;}
+  .footer-col a,.footer-col span{font-size:12.5px;margin-bottom:7px;}
+  .footer-bottom{padding-top:16px;}
+
+  /* ---------- WHATSAPP FLUTUANTE (item 9) ---------- */
+  .whats-flutuante{right:12px;bottom:12px;width:44px;height:44px;}
+  .whats-flutuante svg{width:22px;height:22px;}
+}
+
+@media (max-width:520px){
+  section{padding:36px 0;}
+  .hero{padding:88px 0 32px;}
+  .hero-visual{max-width:150px;}
+  .hero-copy h1{font-size:27px;}
+  .section-head h2{font-size:24px;}
+  .servico-preco{font-size:22px;}
+  .barbeiro-foto{height:190px;}
+  .barbeiro-info h3{font-size:20px;}
+  .horarios-side{max-width:130px;}
+  .mapa-frame{min-height:180px;}
+  .mapa-frame iframe{min-height:180px;}
+  .contato-btns{flex-direction:column;align-items:stretch;}
+  .contato-btns .btn{width:100%;}
+}
