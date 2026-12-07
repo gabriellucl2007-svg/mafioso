@@ -114,6 +114,86 @@ function linkWhats(telefone) {
   return `https://wa.me/${numero}`;
 }
 
+/* ---------- Helpers puros da agenda / relatórios / CSV ---------- */
+// Mensagem pronta de confirmação por WhatsApp (só texto; nada é enviado
+// daqui — o link abre o WhatsApp do cliente com a mensagem preenchida).
+function montarMensagemWhats(item) {
+  const data = item.data ? formatarDataBR(item.data) : "—";
+  const hora = item.hora ? String(item.hora).slice(0, 5) : "—";
+  return `Olá ${item.nome || ""}, seu horário na Máfia Barbearia está confirmado para ${data} às ${hora} com ${item.barbeiro || "—"} — ${item.servico || "—"}.`;
+}
+
+function linkWhatsConfirmacao(item) {
+  const base = linkWhats(item.telefone);
+  if (!base) return null;
+  return `${base}?text=${encodeURIComponent(montarMensagemWhats(item))}`;
+}
+
+// Soma um número de dias a uma data ISO (AAAA-MM-DD), em fuso local.
+function somarDiasISO(iso, dias) {
+  const [ano, mes, dia] = iso.split("-").map(Number);
+  return dataLocalISO(new Date(ano, mes - 1, dia + dias));
+}
+
+// Agenda do dia: ordena por hora (e por data, para segurança).
+function ordenarAgenda(itens) {
+  return [...(itens || [])].sort((a, b) => {
+    const da = `${a.data || ""} ${a.hora || ""}`;
+    const db = `${b.data || ""} ${b.hora || ""}`;
+    return da < db ? -1 : da > db ? 1 : 0;
+  });
+}
+
+// Filtra a agenda de um dia por barbeiro e, se pedido, só os pendentes.
+function filtrarAgendaDia(itens, dataISO, barbeiroId, soPendentes) {
+  return ordenarAgenda((itens || []).filter(a => {
+    if (dataISO && a.data !== dataISO) return false;
+    if (barbeiroId && barbeiroId !== "todos" && a.barbeiro_id !== barbeiroId) return false;
+    if (soPendentes && (a.status || "pendente") !== "pendente") return false;
+    return true;
+  }));
+}
+
+// Faturamento (só confirmados/concluídos) agrupado por uma chave.
+function somarFaturamentoPor(itens, chaveFn) {
+  const totais = {};
+  (itens || []).forEach(a => {
+    if (a.status !== "confirmado" && a.status !== "concluido") return;
+    const chave = chaveFn(a);
+    if (!chave) return;
+    totais[chave] = (totais[chave] || 0) + precoDoAgendamento(a);
+  });
+  return Object.entries(totais).sort((x, y) => y[1] - x[1]);
+}
+
+// Quantidade de agendamentos por status, no mês.
+function contarPorStatus(itens) {
+  const contagem = {};
+  (itens || []).forEach(a => {
+    const status = a.status || "pendente";
+    contagem[status] = (contagem[status] || 0) + 1;
+  });
+  return Object.entries(contagem).sort((x, y) => y[1] - x[1]);
+}
+
+function escaparCSV(valor) {
+  const texto = String(valor ?? "");
+  return /[",;\n]/.test(texto) ? `"${texto.replace(/"/g, '""')}"` : texto;
+}
+
+// CSV dos agendamentos do mês (gerado no navegador; nada sai daqui).
+function gerarCSVAgendamentos(itens) {
+  const linhas = [["data", "hora", "cliente", "telefone", "email", "barbeiro", "servico", "status", "preco_rs"]];
+  ordenarAgenda(itens).forEach(a => {
+    linhas.push([
+      a.data || "", (a.hora || "").slice(0, 5), a.nome || "", a.telefone || "",
+      a.email || "", a.barbeiro || "", a.servico || "", a.status || "pendente",
+      (precoDoAgendamento(a) || 0).toFixed(2).replace(".", ",")
+    ]);
+  });
+  return linhas.map(l => l.map(escaparCSV).join(";")).join("\r\n") + "\r\n";
+}
+
 function escapeHTML(str) {
   return String(str ?? "").replace(/[&<>"']/g, c => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -217,7 +297,6 @@ async function carregarResumo() {
 }
 
 function itemHTML(item) {
-  const whats = linkWhats(item.telefone);
   const status = item.status || "pendente";
 
   return `
@@ -230,7 +309,7 @@ function itemHTML(item) {
       <div class="admin-item-contato">
         <span>${escapeHTML(item.telefone) || "—"}</span>
         <span>${escapeHTML(item.email) || "—"}</span>
-        ${whats ? `<a class="whats-link" href="${whats}" target="_blank" rel="noopener">WhatsApp →</a>` : ""}
+        ${linkWhatsConfirmacao(item) ? `<a class="whats-link" href="${linkWhatsConfirmacao(item)}" target="_blank" rel="noopener">WhatsApp →</a>` : ""}
       </div>
       <div class="admin-item-actions">
         <div class="admin-actions-row">
@@ -262,7 +341,16 @@ function renderLista(agendamentos) {
     </div>
   `).join("");
 
-  lista.querySelectorAll(".action-btn[data-acao]").forEach(btn => {
+  ligarAcoesLista(lista);
+
+  const btnMais = document.getElementById("btnCarregarMais");
+  if (btnMais) btnMais.style.display = agendamentosTemMais ? "" : "none";
+}
+
+// Liga Confirmar/Concluir/Cancelar e Excluir (com confirmação) aos itens
+// de qualquer lista de agendamentos — lista geral ou agenda do dia.
+function ligarAcoesLista(container) {
+  container.querySelectorAll(".action-btn[data-acao]").forEach(btn => {
     btn.addEventListener("click", async () => {
       if (btn.dataset.acao === "cancelado" && !confirm("Cancelar este agendamento?")) return;
       const botoes = btn.closest(".admin-item-actions").querySelectorAll("button");
@@ -270,22 +358,19 @@ function renderLista(agendamentos) {
       try {
         const { error } = await supabase.from("agendamentos").update({ status: btn.dataset.acao }).eq("id", btn.dataset.id);
         if (error) { console.error(error); alert("Não foi possível atualizar o status."); }
-        else await carregarAgendamentos();
+        else { await carregarAgendamentos(); await carregarAgendaDia(); await carregarProximo(); }
       } finally {
         botoes.forEach(b => { b.disabled = false; });
       }
     });
   });
 
-  const btnMais = document.getElementById("btnCarregarMais");
-  if (btnMais) btnMais.style.display = agendamentosTemMais ? "" : "none";
-
-  lista.querySelectorAll(".admin-del-btn").forEach(btn => {
+  container.querySelectorAll(".admin-del-btn").forEach(btn => {
     btn.addEventListener("click", async () => {
       if (!confirm("Excluir este agendamento? Essa ação não pode ser desfeita.")) return;
       const { error } = await supabase.from("agendamentos").delete().eq("id", btn.dataset.id);
       if (error) { console.error(error); alert("Não foi possível excluir."); }
-      else carregarAgendamentos();
+      else { await carregarAgendamentos(); await carregarAgendaDia(); await carregarProximo(); }
     });
   });
 }
@@ -342,8 +427,11 @@ async function carregarAgendamentos(reset = true) {
     .range(inicio, fim);
 
   if (error) {
-    if (reset) lista.innerHTML = `<p class="plano-vazio">Erro ao carregar agendamentos.</p>`;
     console.error(error);
+    if (reset) {
+      lista.innerHTML = `<div class="plano-vazio"><p>Não foi possível carregar os agendamentos.</p><button type="button" class="btn btn-outline btn-tentar-agendamentos">Tente novamente</button></div>`;
+      lista.querySelector(".btn-tentar-agendamentos").addEventListener("click", () => carregarAgendamentos());
+    }
     return;
   }
 
@@ -351,8 +439,126 @@ async function carregarAgendamentos(reset = true) {
   agendamentosCache = reset ? pagina : agendamentosCache.concat(pagina);
   agendamentosTemMais = count != null ? (inicio + pagina.length) < count : pagina.length === AGENDAMENTOS_POR_PAGINA;
   renderLista(aplicarFiltrosLocais(agendamentosCache));
+  atualizarFiltrosAtivos();
   await carregarResumo();
   await renderRelatorios();
+  await carregarAgendaDia();
+  await carregarProximo();
+}
+
+/* ---------- Filtros ativos (estado visível) ---------- */
+const filtrosAtivosEl = document.getElementById("filtrosAtivos");
+
+function atualizarFiltrosAtivos() {
+  if (!filtrosAtivosEl) return;
+  const ativos = [];
+  if (buscaTexto.value.trim()) ativos.push({ rotulo: `Busca: "${buscaTexto.value.trim()}"` });
+  if (filtroBarbeiro.value && filtroBarbeiro.value !== "todos") {
+    const nome = barbeirosCache.find(b => b.id === filtroBarbeiro.value);
+    ativos.push({ rotulo: `Barbeiro: ${nome ? nome.nome : filtroBarbeiro.value}` });
+  }
+  if (filtroStatus.value && filtroStatus.value !== "todos") ativos.push({ rotulo: `Status: ${NOMES_STATUS[filtroStatus.value] || filtroStatus.value}` });
+  if (filtroData.value) ativos.push({ rotulo: `Data: ${formatarDataBR(filtroData.value)}` });
+  if (!ativos.length) { filtrosAtivosEl.innerHTML = ""; return; }
+  filtrosAtivosEl.innerHTML = `<span class="filtros-ativos-rotulo">Filtros ativos:</span>` +
+    ativos.map(a => `<span class="filtro-chip">${escapeHTML(a.rotulo)}</span>`).join("") +
+    `<button type="button" class="btn-xs" id="btnLimparFiltros">Limpar filtros</button>`;
+  filtrosAtivosEl.querySelector("#btnLimparFiltros").addEventListener("click", () => {
+    buscaTexto.value = "";
+    filtroBarbeiro.value = "todos";
+    filtroStatus.value = "todos";
+    filtroData.value = "";
+    carregarAgendamentos();
+  });
+}
+
+/* ---------- Agenda do dia ---------- */
+let agendaDiaISO = hojeISO();
+let agendaCacheDia = [];
+const agendaDiaLista = document.getElementById("agendaDiaLista");
+const agendaDiaDataEl = document.getElementById("agendaDiaData");
+const agendaDiaContagem = document.getElementById("agendaDiaContagem");
+const agendaBarbeiroEl = document.getElementById("agendaBarbeiro");
+const agendaSoPendentesEl = document.getElementById("agendaSoPendentes");
+
+function renderAgendaDia() {
+  if (!agendaDiaLista) return;
+  agendaDiaDataEl.textContent = `${nomeDia(agendaDiaISO)} — ${formatarDataBR(agendaDiaISO)}`;
+  const filtrados = filtrarAgendaDia(agendaCacheDia, agendaDiaISO, agendaBarbeiroEl.value, agendaSoPendentesEl.checked);
+  agendaDiaContagem.textContent = filtrados.length === 1 ? "1 agendamento" : `${filtrados.length} agendamentos`;
+  if (!filtrados.length) {
+    agendaDiaLista.innerHTML = `<p class="plano-vazio">Nenhum agendamento neste dia com esses filtros.</p>`;
+    return;
+  }
+  agendaDiaLista.innerHTML = filtrados.map(itemHTML).join("");
+  ligarAcoesLista(agendaDiaLista);
+}
+
+async function carregarAgendaDia() {
+  if (!agendaDiaLista) return;
+  agendaDiaLista.innerHTML = `<p class="plano-vazio">Carregando agenda do dia...</p>`;
+  try {
+    const { data, error } = await supabase.from("agendamentos")
+      .select("*").eq("data", agendaDiaISO).order("hora", { ascending: true });
+    if (error) throw error;
+    agendaCacheDia = data || [];
+    renderAgendaDia();
+  } catch (e) {
+    console.error(e);
+    agendaDiaLista.innerHTML = `<div class="plano-vazio"><p>Não foi possível carregar a agenda do dia.</p><button type="button" class="btn btn-outline btn-tentar-agenda">Tente novamente</button></div>`;
+    agendaDiaLista.querySelector(".btn-tentar-agenda").addEventListener("click", () => carregarAgendaDia());
+  }
+}
+
+document.getElementById("agendaDiaAnterior").addEventListener("click", () => {
+  agendaDiaISO = somarDiasISO(agendaDiaISO, -1);
+  carregarAgendaDia();
+});
+document.getElementById("agendaDiaProximo").addEventListener("click", () => {
+  agendaDiaISO = somarDiasISO(agendaDiaISO, 1);
+  carregarAgendaDia();
+});
+document.getElementById("agendaDiaHoje").addEventListener("click", () => {
+  agendaDiaISO = hojeISO();
+  carregarAgendaDia();
+});
+agendaBarbeiroEl.addEventListener("change", () => renderAgendaDia());
+agendaSoPendentesEl.addEventListener("change", () => renderAgendaDia());
+
+/* ---------- Próximo agendamento do dia ---------- */
+const adminProximoTexto = document.getElementById("adminProximoTexto");
+
+async function carregarProximo() {
+  if (!adminProximoTexto) return;
+  adminProximoTexto.textContent = "Carregando...";
+  try {
+    const agora = new Date();
+    const horaAgora = `${String(agora.getHours()).padStart(2, "0")}:${String(agora.getMinutes()).padStart(2, "0")}`;
+    const hoje = hojeISO();
+    let { data, error } = await supabase.from("agendamentos")
+      .select("id,data,hora,nome,servico,barbeiro,status")
+      .eq("data", hoje).in("status", ["pendente", "confirmado"])
+      .gte("hora", horaAgora).order("hora", { ascending: true }).limit(1);
+    if (error) throw error;
+    if (!data || !data.length) {
+      const prox = await supabase.from("agendamentos")
+        .select("id,data,hora,nome,servico,barbeiro,status")
+        .gte("data", hoje).neq("status", "cancelado")
+        .order("data", { ascending: true }).order("hora", { ascending: true }).limit(1);
+      if (prox.error) throw prox.error;
+      data = prox.data || [];
+    }
+    if (!data || !data.length) {
+      adminProximoTexto.textContent = "Nenhum agendamento restante.";
+      return;
+    }
+    const p = data[0];
+    const quando = p.data === hoje ? `Hoje às ${String(p.hora).slice(0, 5)}` : `${nomeDia(p.data)} às ${String(p.hora).slice(0, 5)}`;
+    adminProximoTexto.textContent = `${quando} — ${p.nome} (${p.servico}, ${p.barbeiro || "sem barbeiro"}) — ${NOMES_STATUS[p.status] || p.status}`;
+  } catch (e) {
+    console.error(e);
+    adminProximoTexto.textContent = "Não foi possível carregar o próximo agendamento.";
+  }
 }
 
 const btnCarregarMais = document.getElementById("btnCarregarMais");
@@ -428,6 +634,32 @@ function renderRanking(elementoId, pares, limite = 5) {
   `).join("");
 }
 
+let relatorioDoMes = [];
+const relMesEl = document.getElementById("relMes");
+if (relMesEl) {
+  relMesEl.value = hojeISO().slice(0, 7);
+  relMesEl.addEventListener("change", () => renderRelatorios());
+}
+
+function renderListaValores(elementoId, pares, formatarValor) {
+  const el = document.getElementById(elementoId);
+  if (!el) return;
+  if (!pares.length) {
+    el.innerHTML = `<p class="plano-vazio" style="padding:24px;">Sem dados ainda neste mês.</p>`;
+    return;
+  }
+  const maior = Math.max(...pares.map(p => p[1]), 1);
+  el.innerHTML = pares.map(([nome, valor]) => `
+    <div class="rel-linha">
+      <div class="rel-linha-topo">
+        <span>${escapeHTML(nome)}</span>
+        <strong>${formatarValor(valor)}</strong>
+      </div>
+      <div class="rel-barra"><div class="rel-barra-preenchida" style="width:${Math.round((valor / maior) * 100)}%"></div></div>
+    </div>
+  `).join("");
+}
+
 async function renderRelatorios() {
   if (!document.getElementById("relFaturamento")) return;
 
@@ -436,7 +668,7 @@ async function renderRelatorios() {
     document.getElementById("relTotalMes").textContent = "–";
     document.getElementById("relTicketMedio").textContent = "–";
     document.getElementById("relCancelamento").textContent = "–";
-    ["relServicos", "relBarbeiros", "relHorarios"].forEach(id => {
+    ["relServicos", "relBarbeiros", "relHorarios", "relFatBarbeiros", "relFatServicos", "relStatusMes"].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.innerHTML = `<p class="plano-vazio" style="padding:24px;">Não foi possível carregar os relatórios.</p>`;
     });
@@ -446,14 +678,14 @@ async function renderRelatorios() {
   // em vez de um faturamento de R$ 0 errado e silencioso.
   if (!servicosCache.length) { mostrarIndisponivel(); return; }
 
-  const mesAtual = hojeISO().slice(0, 7);
+  const mesAtual = (relMesEl && relMesEl.value) ? relMesEl.value : hojeISO().slice(0, 7);
   const [anoRel, mesRel] = mesAtual.split("-").map(Number);
   const inicioMes = `${mesAtual}-01`;
   const fimMes = mesRel === 12 ? `${anoRel + 1}-01-01` : `${anoRel}-${String(mesRel + 1).padStart(2, "0")}-01`;
   let doMes;
   try {
     const { data, error } = await supabase.from("agendamentos")
-      .select("id,data,status,servico,servico_id,barbeiro,hora")
+      .select("id,data,status,servico,servico_id,barbeiro,barbeiro_id,hora,nome,telefone,email")
       .gte("data", inicioMes).lt("data", fimMes);
     if (error) throw error;
     doMes = data || [];
@@ -462,6 +694,7 @@ async function renderRelatorios() {
     mostrarIndisponivel();
     return;
   }
+  relatorioDoMes = doMes;
 
   const cancelados = doMes.filter(a => a.status === "cancelado");
   const naoCancelados = doMes.filter(a => a.status !== "cancelado");
@@ -479,6 +712,38 @@ async function renderRelatorios() {
   renderRanking("relServicos", contarPor(naoCancelados, a => a.servico));
   renderRanking("relBarbeiros", contarPor(naoCancelados, a => a.barbeiro));
   renderRanking("relHorarios", contarPor(naoCancelados, a => a.hora ? `${a.hora.slice(0, 2)}h` : null));
+
+  // Faturamento por barbeiro e por serviço (só confirmados/concluídos).
+  renderListaValores("relFatBarbeiros", somarFaturamentoPor(doMes, a => a.barbeiro), formatarReais);
+  renderListaValores("relFatServicos", somarFaturamentoPor(doMes, a => a.servico), formatarReais);
+  // Quantidade por status, no mês.
+  renderListaValores("relStatusMes",
+    contarPorStatus(doMes).map(([status, qtd]) => [NOMES_STATUS[status] || status, qtd]),
+    qtd => String(qtd));
+}
+
+// Exporta os agendamentos do mês em CSV (arquivo gerado no navegador).
+const btnExportarCSV = document.getElementById("btnExportarCSV");
+const relExportMsg = document.getElementById("relExportMsg");
+if (btnExportarCSV) {
+  btnExportarCSV.addEventListener("click", () => {
+    const mes = (relMesEl && relMesEl.value) ? relMesEl.value : hojeISO().slice(0, 7);
+    if (!servicosCache.length) {
+      if (relExportMsg) relExportMsg.textContent = "Não foi possível carregar os preços para exportar. Tente novamente.";
+      return;
+    }
+    const csv = gerarCSVAgendamentos(relatorioDoMes);
+    const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `agendamentos-${mes}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    if (relExportMsg) relExportMsg.textContent = `CSV do mês ${mes} exportado com ${relatorioDoMes.length} agendamento(s).`;
+  });
 }
 
 /* ===================================================================
@@ -662,9 +927,11 @@ async function carregarBarbeiros() {
 
   barbeirosCache = data || [];
 
-  // Popula o filtro de barbeiro na aba de agendamentos
-  filtroBarbeiro.innerHTML = `<option value="todos">Todos os barbeiros</option>` +
+  // Popula os filtros de barbeiro (lista geral e agenda do dia)
+  const opcoesBarbeiro = `<option value="todos">Todos os barbeiros</option>` +
     barbeirosCache.map(b => `<option value="${b.id}">${escapeHTML(b.nome)}</option>`).join("");
+  filtroBarbeiro.innerHTML = opcoesBarbeiro;
+  if (agendaBarbeiroEl) agendaBarbeiroEl.innerHTML = opcoesBarbeiro;
 
   if (!barbeirosCache.length) {
     listaBarbeiros.innerHTML = `<p class="plano-vazio">Nenhum barbeiro cadastrado ainda.</p>`;

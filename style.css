@@ -1767,3 +1767,117 @@ section[id]{scroll-margin-top:88px;}
   .perfil-foto-frame{max-height:380px;}
   .perfil-foto-frame img{height:380px;}
 }
+
+/* ===================================================================
+   EVOLUÇÃO DO ADMIN — visual, mobile, agenda do dia e relatórios
+   Só CSS do admin (seletores .admin-*, .agenda-*, .filtros-ativos,
+   .rel-*): nada do site público é tocado.
+=================================================================== */
+.admin-header{position:sticky;top:0;z-index:50;background:var(--bg-1);}
+.admin-main{max-width:1100px;margin:0 auto;}
+.admin-toolbar h2{font-family:'Oswald',sans-serif;letter-spacing:.04em;text-transform:uppercase;}
+
+/* ---------- Próximo agendamento (topo do painel) ---------- */
+.admin-proximo{
+  display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 14px;
+  background:var(--bg-2);border:1px solid var(--line-soft);border-left:3px solid var(--gray-100);
+  border-radius:var(--radius);padding:14px 18px;margin-bottom:22px;
+}
+.admin-proximo-rotulo{
+  font-family:'Oswald',sans-serif;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--gray-600);
+}
+.admin-proximo-texto{font-size:14px;color:var(--gray-100);}
+
+/* ---------- Agenda do dia ---------- */
+.agenda-dia{
+  background:var(--bg-2);border:1px solid var(--line-soft);border-radius:var(--radius);
+  padding:20px 22px;margin-bottom:30px;
+}
+.agenda-dia-topo{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;}
+.agenda-dia-topo h3{font-family:'Oswald',sans-serif;font-size:17px;letter-spacing:.04em;text-transform:uppercase;color:var(--gray-100);}
+.agenda-dia-topo h3 span{color:var(--gray-600);font-size:13px;letter-spacing:.02em;text-transform:none;}
+.agenda-dia-nav{display:flex;gap:8px;flex-wrap:wrap;}
+.agenda-dia-nav .btn-xs{min-height:40px;padding:8px 14px;}
+.agenda-dia-filtros{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px;}
+.agenda-dia-filtros select{
+  background:var(--bg-1);border:1px solid var(--line);border-radius:var(--radius);
+  padding:10px 12px;color:var(--gray-100);font-size:13px;min-height:44px;
+}
+.agenda-so-pendentes{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--gray-300);}
+.agenda-so-pendentes input{width:18px;height:18px;accent-color:var(--gray-100);}
+.agenda-dia-contagem{font-size:12.5px;color:var(--gray-600);}
+
+/* ---------- Filtros ativos ---------- */
+.filtros-ativos{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px;min-height:0;}
+.filtros-ativos:empty{display:none;}
+.filtros-ativos-rotulo{font-size:12px;color:var(--gray-600);}
+.filtro-chip{
+  font-size:12px;color:var(--gray-100);background:var(--bg-2);
+  border:1px solid var(--line-soft);border-radius:20px;padding:5px 12px;
+}
+
+/* ---------- Relatórios: mês + exportar ---------- */
+.rel-filtros{align-items:center;}
+.rel-mes-rotulo{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--gray-600);}
+.rel-mes-rotulo input[type="month"]{
+  background:var(--bg-1);border:1px solid var(--line);border-radius:var(--radius);
+  padding:10px 12px;color:var(--gray-100);font-size:13px;min-height:44px;color-scheme:dark;
+}
+.rel-colunas--detalhe{margin-top:18px;}
+#relExportMsg{margin-top:14px;}
+
+/* ---------- Botões e campos do admin: toque confortável ---------- */
+.admin-filtros select,.admin-filtros input{min-height:44px;}
+.admin-filtros .btn{min-height:44px;}
+.action-btn{min-height:40px;padding:9px 14px;}
+.admin-del-btn{width:40px;height:40px;}
+.btn-xs{min-height:36px;}
+.crud-form input,.crud-form select,.crud-form textarea{min-height:44px;}
+.crud-form input[type="checkbox"]{min-height:0;width:18px;height:18px;}
+.admin-login-card .btn-submit{min-height:48px;}
+
+@media (max-width:900px){
+  .rel-colunas--detalhe{grid-template-columns:1fr;}
+}
+
+@media (max-width:768px){
+  .admin-header{flex-wrap:wrap;gap:10px;padding:14px 16px;}
+  .admin-header-actions{flex-wrap:wrap;}
+  .admin-main{padding:24px 16px;}
+  .admin-login{padding:16px;}
+  .admin-login-card{padding:28px 20px;max-width:420px;}
+  .admin-logo-img{width:120px;}
+  .admin-tabs{margin-bottom:24px;}
+  .admin-tab{padding:12px 14px;}
+  .admin-toolbar{flex-direction:column;align-items:stretch;}
+  .admin-toolbar h2{font-size:24px;}
+  .admin-filtros{flex-direction:column;align-items:stretch;}
+  .admin-filtros select,.admin-filtros input,.admin-filtros .btn{width:100%;flex:1 1 auto;}
+  .agenda-dia{padding:16px;}
+  .agenda-dia-topo{flex-direction:column;align-items:stretch;}
+  .agenda-dia-nav{display:grid;grid-template-columns:1fr auto 1fr;}
+  .admin-item{display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:16px;}
+  .admin-item-contato{border-top:1px solid var(--line-soft);padding-top:10px;}
+  .admin-item-actions{border-top:1px solid var(--line-soft);padding-top:12px;}
+  .admin-actions-row{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;}
+  .action-btn{min-height:44px;padding:10px 8px;font-size:11px;text-align:center;}
+  .crud-card{padding:16px;}
+  .crud-card-topo{flex-direction:column;align-items:stretch;}
+  .crud-card-acoes{display:grid;grid-template-columns:1fr 1fr;}
+  .crud-card-acoes .btn-xs{min-height:44px;}
+  .horario-semana-row{grid-template-columns:1fr 1fr;gap:8px;}
+  .horario-semana-row label{grid-column:1/-1;}
+  .indisp-form{flex-direction:column;align-items:stretch;}
+  .indisp-form input{width:100%;}
+  .admin-config-form .form-grid{grid-template-columns:1fr;}
+  .rel-bloco{padding:18px 16px;}
+}
+
+@media (max-width:520px){
+  .admin-stats{grid-template-columns:repeat(2,1fr);}
+  .admin-actions-row{grid-template-columns:1fr 1fr;}
+  .admin-del-btn{grid-column:1/-1;width:100%;}
+  .admin-crud-lista--grid{grid-template-columns:repeat(2,1fr);gap:10px;}
+  .galeria-card-corpo{padding:10px;}
+  .admin-proximo{padding:12px 14px;}
+}

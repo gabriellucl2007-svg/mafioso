@@ -60,6 +60,11 @@
     <!-- ===================== ABA: AGENDAMENTOS ===================== -->
     <section class="admin-tab-painel admin-tab-painel--ativo" data-tab-painel="agendamentos">
 
+      <div class="admin-proximo" id="adminProximo" aria-live="polite">
+        <span class="admin-proximo-rotulo">Próximo agendamento</span>
+        <span class="admin-proximo-texto" id="adminProximoTexto">Carregando...</span>
+      </div>
+
       <div class="admin-stats" id="adminStats">
         <div class="stat-card">
           <span class="stat-num" id="statHoje">–</span>
@@ -77,6 +82,25 @@
           <span class="stat-num" id="statMes">–</span>
           <span class="stat-label">Este mês</span>
         </div>
+      </div>
+
+      <div class="agenda-dia" id="agendaDia">
+        <div class="agenda-dia-topo">
+          <h3>Agenda do dia <span id="agendaDiaData">—</span></h3>
+          <div class="agenda-dia-nav">
+            <button type="button" class="btn-xs" id="agendaDiaAnterior" aria-label="Dia anterior">‹ Anterior</button>
+            <button type="button" class="btn-xs" id="agendaDiaHoje">Hoje</button>
+            <button type="button" class="btn-xs" id="agendaDiaProximo" aria-label="Próximo dia">Próximo ›</button>
+          </div>
+        </div>
+        <div class="agenda-dia-filtros">
+          <select id="agendaBarbeiro" aria-label="Filtrar agenda por barbeiro">
+            <option value="todos">Todos os barbeiros</option>
+          </select>
+          <label class="agenda-so-pendentes"><input type="checkbox" id="agendaSoPendentes"> Só pendentes</label>
+          <span class="agenda-dia-contagem" id="agendaDiaContagem"></span>
+        </div>
+        <div id="agendaDiaLista" class="admin-lista"><p class="plano-vazio">Carregando agenda do dia...</p></div>
       </div>
 
       <div class="admin-toolbar">
@@ -99,6 +123,7 @@
         </div>
       </div>
 
+      <div class="filtros-ativos" id="filtrosAtivos" aria-live="polite"></div>
       <div id="adminLista" class="admin-lista">
         <p class="plano-vazio">Carregando agendamentos...</p>
       </div>
@@ -150,6 +175,10 @@
     <section class="admin-tab-painel" data-tab-painel="relatorios">
       <div class="admin-toolbar">
         <h2>Relatórios</h2>
+        <div class="admin-filtros rel-filtros">
+          <label class="rel-mes-rotulo">Mês <input type="month" id="relMes" aria-label="Mês do relatório"></label>
+          <button id="btnExportarCSV" class="btn btn-outline" type="button">Exportar CSV do mês</button>
+        </div>
       </div>
       <p class="admin-dica">Baseado nos agendamentos confirmados e concluídos do mês atual.</p>
 
@@ -186,6 +215,21 @@
           <div id="relHorarios" class="rel-lista"><p class="plano-vazio">Carregando...</p></div>
         </div>
       </div>
+      <div class="rel-colunas rel-colunas--detalhe">
+        <div class="rel-bloco">
+          <h3>Faturamento por barbeiro</h3>
+          <div id="relFatBarbeiros" class="rel-lista"><p class="plano-vazio">Carregando...</p></div>
+        </div>
+        <div class="rel-bloco">
+          <h3>Faturamento por serviço</h3>
+          <div id="relFatServicos" class="rel-lista"><p class="plano-vazio">Carregando...</p></div>
+        </div>
+        <div class="rel-bloco">
+          <h3>Agendamentos por status</h3>
+          <div id="relStatusMes" class="rel-lista"><p class="plano-vazio">Carregando...</p></div>
+        </div>
+      </div>
+      <p class="admin-msg" id="relExportMsg" aria-live="polite"></p>
     </section>
 
     <!-- ===================== ABA: CONFIGURAÇÕES ===================== -->
