@@ -89,9 +89,12 @@ async function renderServicos() {
     if (!data.length) {
       grid.innerHTML = `<p class="plano-vazio">Nenhum serviço disponível no momento.</p>`;
     } else {
-      grid.innerHTML = data.map((s, i) => `
-        <div class="servico-card">
+      grid.innerHTML = data.map((s, i) => {
+        const ehCombo = /combo/i.test(s.nome || "");
+        return `
+        <div class="servico-card${ehCombo ? " servico-card--destaque" : ""}">
           <span class="servico-num">${String(i + 1).padStart(2, "0")}</span>
+          ${ehCombo ? `<span class="servico-selo">Mais pedido</span>` : ""}
           <h3>${escapeHTML(s.nome)}</h3>
           <p>${escapeHTML(s.descricao || "")}</p>
           <div class="servico-foot">
@@ -99,7 +102,8 @@ async function renderServicos() {
             <a href="#agendamento" class="btn-mini">Agendar</a>
           </div>
         </div>
-      `).join("");
+      `;
+      }).join("");
     }
   }
 
@@ -257,6 +261,13 @@ async function renderConfig() {
   set("ctInstagramLink", data.instagram || "—");
   if (data.instagram) setHref("ctInstagramLink", `https://instagram.com/${data.instagram.replace("@", "")}`);
   if (whatsDigitos) setHref("ctWhatsBtn", `https://wa.me/${whatsDigitos}`);
+  // Botão flutuante de WhatsApp: usa o mesmo número do contato.
+  // Sem número configurado, o botão some em vez de ficar morto.
+  const whatsFlutuante = document.getElementById("whatsFlutuante");
+  if (whatsFlutuante) {
+    if (whatsDigitos) whatsFlutuante.href = `https://wa.me/${whatsDigitos}`;
+    else whatsFlutuante.style.display = "none";
+  }
   setHref("ctMapaLink", `https://www.google.com/maps/search/?api=1&query=${enderecoUrl}`);
   const mapaFrame = document.getElementById("ctMapaFrame");
   if (mapaFrame) mapaFrame.src = `https://www.google.com/maps?q=${enderecoUrl}&output=embed`;

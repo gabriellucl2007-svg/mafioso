@@ -27,6 +27,18 @@ document.addEventListener('DOMContentLoaded', () => {
     revealEls.forEach(el => observer.observe(el));
   }
 
+  /* ---------- WHATSAPP FLUTUANTE: some na seção de agendamento ---------- */
+  /* O botão é fixo na tela; sem isso ele ficaria por cima do botão
+     "Confirmar agendamento" no mobile enquanto o usuário rola o formulário. */
+  const whatsFlutuante = document.getElementById("whatsFlutuante");
+  const secaoAgendamento = document.getElementById("agendamento");
+  if (whatsFlutuante && secaoAgendamento && "IntersectionObserver" in window) {
+    const obsWhats = new IntersectionObserver((entries) => {
+      entries.forEach(entry => whatsFlutuante.classList.toggle("whats-flutuante--oculto", entry.isIntersecting));
+    }, { threshold: 0.05 });
+    obsWhats.observe(secaoAgendamento);
+  }
+
   /* ---------- PARALLAX SUTIL NO HERO ---------- */
   const heroWatermark = document.getElementById('heroWatermark');
   const heroVisual = document.getElementById('heroVisual');

@@ -1416,3 +1416,83 @@ footer{
 .esqueleto-bloco{min-height:220px;}
 .conteudo-erro{display:flex;flex-direction:column;gap:10px;align-items:flex-start;}
 @media (prefers-reduced-motion: reduce){.esqueleto::after{animation:none;}}
+/* ===================================================================
+   MELHORIAS DE VISUAL / LAYOUT (pontuais, sem mudar o tema)
+   - Hero com CTA maior, serviços com preço em destaque e selo,
+     equipe/galeria com mais destaque nas fotos, WhatsApp flutuante.
+   - O agendamento NÃO foi tocado.
+=================================================================== */
+
+/* ---------- HERO mais forte (só estilo; texto e estrutura iguais) ---------- */
+.hero-btns .btn-solid{
+  padding:18px 42px;
+  font-size:14px;
+  box-shadow:0 12px 32px rgba(255,255,255,0.12);
+}
+.hero-btns .btn-solid:hover{box-shadow:0 16px 38px rgba(255,255,255,0.16);}
+.hero-frame{box-shadow:0 24px 60px rgba(0,0,0,0.55);}
+
+/* ---------- SERVIÇOS: preço em destaque + selo "Mais pedido" ---------- */
+.servico-card{transition:background .3s var(--ease),transform .3s var(--ease);}
+.servico-card:hover{transform:translateY(-2px);}
+.servico-preco{font-size:34px;}
+.servico-card--destaque{border-top:2px solid var(--gray-100);}
+.servico-selo{
+  position:absolute;
+  top:16px;
+  right:16px;
+  font-family:'Oswald',sans-serif;
+  font-size:10.5px;
+  font-weight:600;
+  letter-spacing:0.08em;
+  text-transform:uppercase;
+  background:var(--gray-100);
+  color:var(--bg-0);
+  padding:4px 11px;
+  border-radius:20px;
+  white-space:nowrap;
+}
+
+/* ---------- EQUIPE: mais destaque nas fotos ---------- */
+.barbeiro-foto img{transition:transform .5s var(--ease);}
+.barbeiro-card:hover{border-color:var(--gray-500);}
+.barbeiro-card:hover .barbeiro-foto img{transform:scale(1.04);}
+
+/* ---------- GALERIA: rótulo visível no toque (sem hover no celular) ---------- */
+@media (hover:none){
+  .galeria-label{opacity:1;}
+}
+
+/* ---------- WHATSAPP FLUTUANTE ---------- */
+.whats-flutuante{
+  position:fixed;
+  right:20px;
+  bottom:20px;
+  width:56px;
+  height:56px;
+  border-radius:50%;
+  background:#25d366;
+  color:#050505;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  z-index:90;
+  box-shadow:0 10px 24px rgba(0,0,0,0.5);
+  transition:opacity .3s var(--ease),transform .3s var(--ease);
+}
+.whats-flutuante svg{width:28px;height:28px;}
+.whats-flutuante:hover{transform:translateY(-2px);}
+.whats-flutuante--oculto{opacity:0;pointer-events:none;transform:translateY(8px);}
+
+/* ---------- AJUSTES DE ESPAÇO / HIERARQUIA ---------- */
+.section-head{margin-bottom:64px;}
+
+@media (max-width:768px){
+  .hero{padding-top:140px;}
+  .section-head{margin-bottom:40px;}
+  .servico-card{padding:30px 24px;}
+  .servico-preco{font-size:32px;}
+  .whats-flutuante{right:16px;bottom:16px;width:50px;height:50px;}
+  .whats-flutuante svg{width:25px;height:25px;}
+  footer{padding-bottom:96px;}
+}
