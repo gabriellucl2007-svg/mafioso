@@ -84,9 +84,11 @@
         </div>
       </div>
 
+      <p class="admin-guia">Comece pela agenda do dia, logo abaixo. A busca mais embaixo é só para achar um agendamento antigo.</p>
+
       <div class="agenda-dia" id="agendaDia">
         <div class="agenda-dia-topo">
-          <h3>Agenda do dia <span id="agendaDiaData">—</span></h3>
+          <h3>1 · Agenda do dia <span id="agendaDiaData">—</span></h3>
           <div class="agenda-dia-nav">
             <button type="button" class="btn-xs" id="agendaDiaAnterior" aria-label="Dia anterior">‹ Anterior</button>
             <button type="button" class="btn-xs" id="agendaDiaHoje">Hoje</button>
@@ -103,8 +105,15 @@
         <div id="agendaDiaLista" class="admin-lista"><p class="plano-vazio">Carregando agenda do dia...</p></div>
       </div>
 
-      <div class="admin-toolbar">
-        <h2>Agendamentos</h2>
+      <div class="admin-secao">
+        <div class="admin-secao-titulo">
+          <span class="admin-secao-num">2</span>
+          <div>
+            <h2>Todos os agendamentos</h2>
+            <p>Buscar, filtrar e mudar o status. Para ver o dia, volte para a agenda acima.</p>
+          </div>
+        </div>
+        <div class="admin-toolbar">
         <div class="admin-filtros">
           <input type="text" id="buscaTexto" placeholder="Buscar por nome, telefone ou e-mail">
           <select id="filtroBarbeiro">
@@ -129,6 +138,7 @@
       </div>
       <div style="display:flex;justify-content:center;margin-top:16px;">
         <button id="btnCarregarMais" class="btn btn-outline" type="button" style="display:none;">Carregar mais</button>
+      </div>
       </div>
     </section>
 
@@ -180,7 +190,7 @@
           <button id="btnExportarCSV" class="btn btn-outline" type="button">Exportar CSV do mês</button>
         </div>
       </div>
-      <p class="admin-dica">Baseado nos agendamentos confirmados e concluídos do mês atual.</p>
+      <p class="admin-dica">Baseado nos agendamentos confirmados e concluídos do mês escolhido acima.</p>
 
       <div class="admin-stats" id="relStats">
         <div class="stat-card">
@@ -201,6 +211,7 @@
         </div>
       </div>
 
+      <h3 class="rel-grupo-titulo">O que mais saiu no mês</h3>
       <div class="rel-colunas">
         <div class="rel-bloco">
           <h3>Serviços mais pedidos</h3>
@@ -215,6 +226,7 @@
           <div id="relHorarios" class="rel-lista"><p class="plano-vazio">Carregando...</p></div>
         </div>
       </div>
+      <h3 class="rel-grupo-titulo">Quanto entrou no mês</h3>
       <div class="rel-colunas rel-colunas--detalhe">
         <div class="rel-bloco">
           <h3>Faturamento por barbeiro</h3>
@@ -238,6 +250,7 @@
         <h2>Configurações da barbearia</h2>
       </div>
       <form id="formConfig" class="admin-config-form">
+        <h3 class="admin-subtitulo">1 · Dados da barbearia</h3>
         <div class="form-grid">
           <div class="form-group">
             <label for="cfgNome">Nome da barbearia</label>
@@ -273,7 +286,7 @@
           </div>
         </div>
 
-        <h3 class="admin-subtitulo">Horário geral (exibido no site)</h3>
+        <h3 class="admin-subtitulo">2 · Horário geral (exibido no site)</h3>
         <div class="form-grid">
           <div class="form-group">
             <label for="cfgSegSexAbre">Segunda a sexta — abre</label>

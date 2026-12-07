@@ -1882,3 +1882,35 @@ section[id]{scroll-margin-top:88px;}
   .galeria-card-corpo{padding:10px;}
   .admin-proximo{padding:12px 14px;}
 }
+
+/* ===================================================================
+   ADMIN MENOS CONFUSO — só layout do admin, nada do site público,
+   nada do agendamento e nada da lógica (ids e JS intactos).
+=================================================================== */
+.admin-guia{font-size:13.5px;color:var(--gray-600);margin:0 0 18px;}
+.agenda-dia{border-left:3px solid var(--gray-100);}
+.admin-secao{
+  background:var(--bg-2);border:1px solid var(--line-soft);border-radius:var(--radius);
+  padding:20px 22px;margin-top:8px;
+}
+.admin-secao-titulo{display:flex;gap:12px;align-items:flex-start;margin-bottom:16px;}
+.admin-secao-num{
+  flex:0 0 28px;width:28px;height:28px;border-radius:50%;
+  background:var(--gray-100);color:var(--bg-0);
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Oswald',sans-serif;font-size:15px;font-weight:700;
+}
+.admin-secao-titulo h2{
+  font-family:'Oswald',sans-serif;font-size:19px;letter-spacing:.04em;
+  text-transform:uppercase;color:var(--gray-100);margin:0 0 2px;
+}
+.admin-secao-titulo p{font-size:13px;color:var(--gray-600);margin:0;}
+.admin-secao .admin-toolbar{margin-bottom:14px;}
+.rel-grupo-titulo{
+  font-family:'Oswald',sans-serif;font-size:17px;letter-spacing:.04em;
+  text-transform:uppercase;color:var(--gray-100);margin:24px 0 12px;
+}
+@media (max-width:768px){
+  .admin-secao{padding:16px;}
+  .admin-secao-titulo h2{font-size:17px;}
+}
