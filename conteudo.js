@@ -99,7 +99,7 @@ async function renderServicos() {
           <p>${escapeHTML(s.descricao || "")}</p>
           <div class="servico-foot">
             <span class="servico-preco">${formatarPreco(s.preco)}</span>
-            <a href="#agendamento" class="btn-mini">Agendar</a>
+            <a href="#agendamento" class="btn-mini-solid servico-agendar">Agendar</a>
           </div>
         </div>
       `;

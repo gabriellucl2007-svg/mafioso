@@ -1496,3 +1496,116 @@ footer{
   .whats-flutuante svg{width:25px;height:25px;}
   footer{padding-bottom:96px;}
 }
+
+/* ===================================================================
+   CORREÇÕES DE MOBILE (largura até 768px; o menor breakpoint do site
+   é 520px, então as mesmas regras valem para 390px e 500px)
+   - Não mexe no agendamento, nos textos, preços ou horários.
+=================================================================== */
+
+/* Âncora não fica escondida atrás do cabeçalho fixo (item 9). */
+section[id]{scroll-margin-top:88px;}
+
+/* Botão "Agendar" do card de serviço: botão de verdade (item 6). */
+/* Continua sendo só um link para #agendamento, sem pré-selecionar nada. */
+.servico-agendar{
+  min-height:44px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:12px 20px;
+}
+
+/* ---------- MENU MOBILE: overlay + botão X (item 4) ---------- */
+.menu-overlay{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,0.65);
+  opacity:0;
+  pointer-events:none;
+  transition:opacity .3s var(--ease);
+  z-index:98;
+}
+.menu-overlay.ativo{opacity:1;pointer-events:auto;}
+.menu-close{display:none;}
+
+@media (max-width:768px){
+  /* ---------- HEADER opaco no mobile (item 12) ---------- */
+  header{background:#050505;backdrop-filter:none;-webkit-backdrop-filter:none;}
+
+  /* ---------- HERO: sem indicador por cima dos botões (item 1) ---------- */
+  .hero-scroll{display:none;}
+
+  /* ---------- HERO: logo menor e hero sem altura mínima (item 2) ---------- */
+  .hero{min-height:0;padding:120px 0 64px;}
+  .hero-visual{max-width:240px;}
+  .hero-frame{aspect-ratio:1/1;}
+  .hero-copy h1{font-size:44px;}
+  .hero-copy p{margin-bottom:28px;}
+
+  /* ---------- HERO: botões empilhados em largura total (item 3) ---------- */
+  .hero-btns{flex-direction:column;align-items:stretch;}
+  .hero-btns .btn{width:100%;}
+  .hero-btns .btn-solid{padding:16px 24px;}
+
+  /* ---------- MENU: X visível, sem vão no topo (item 4) ---------- */
+  .menu-toggle{position:relative;z-index:101;}
+  .main-nav{justify-content:flex-start;padding:84px 32px 40px;}
+  .menu-close{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    position:absolute;
+    top:14px;
+    right:16px;
+    width:44px;
+    height:44px;
+    font-size:28px;
+    line-height:1;
+    color:var(--gray-300);
+    border:1px solid var(--line-soft);
+    border-radius:var(--radius);
+  }
+
+  /* ---------- SERVIÇOS: card compacto, sem vão (item 5) ---------- */
+  .servico-card{display:flex;flex-direction:column;padding:24px 20px;}
+  .servico-card h3{margin:12px 0 8px;}
+  .servico-card p{min-height:0;margin-bottom:16px;}
+  .servico-foot{margin-top:auto;}
+
+  /* ---------- GALERIA: legenda sempre visível (item 7) ---------- */
+  /* O (hover:none) já existia, mas num navegador de mesa estreitado
+     o hover ainda é "hover", então a legenda sumia. No mobile vale
+     sempre visível, sem depender da capacidade de hover. */
+  .galeria-label{opacity:1;}
+  /* Última fileira com 1 foto só: ocupa as 2 colunas, sem vão preto. */
+  .galeria-grid .galeria-tile:last-child:nth-child(odd){
+    grid-column:span 2;
+    aspect-ratio:16/9;
+  }
+
+  /* ---------- EQUIPE: texto abaixo da foto (item 8) ---------- */
+  .barbeiro-card{aspect-ratio:auto;display:flex;flex-direction:column;}
+  .barbeiro-foto{position:relative;height:300px;flex-shrink:0;}
+  .barbeiro-foto img{height:100%;}
+  .barbeiro-overlay{display:none;}
+  .barbeiro-info{position:static;padding:22px;background:var(--bg-2);}
+  .barbeiro-info h3{font-size:28px;margin-bottom:6px;}
+  .barbeiro-frase{margin-bottom:14px;}
+
+  /* ---------- HORÁRIOS: relógio menor e menos espaço (item 10) ---------- */
+  .horarios-wrap{gap:28px;}
+  .horarios-side{max-width:220px;}
+  .horarios-side svg{height:auto;}
+  section{padding:64px 0;}
+
+  /* ---------- REVEAL: conteúdo já visível, sem buracos pretos (item 11) ---------- */
+  .reveal{opacity:1;transform:none;transition:none;}
+}
+
+@media (max-width:520px){
+  .hero-visual{max-width:210px;}
+  .hero-copy h1{font-size:40px;}
+  .barbeiro-foto{height:260px;}
+  .horarios-side{max-width:190px;}
+}
