@@ -1738,9 +1738,12 @@ section[id]{scroll-margin-top:88px;}
    No desktop o quadro é 4/5 e o cover centrado também pode cortar o
    topo de uma foto mais alta que 4/5, então o desktop passa a ancorar
    o corte no topo (o rosto fica no topo da foto).
-   Correção: no mobile a foto aparece INTEIRA (object-fit:contain,
-   sem corte) dentro de um quadro de até 420px de altura com o fundo
-   preto do site; no desktop mantém o preenchimento (cover), só com
+   Correção: no mobile o quadro passa a ter proporção 3/4, igual às
+   fotos medidas (Felipe 1200x1600, Rian 1179x1550), com
+   object-fit:contain — a foto preenche o quadro sem barras pretas
+   dos lados e sem cortar o rosto. Num celular de 390px o quadro tem
+   354px de largura e 472px de altura, e o rosto fica maior.
+   No desktop mantém o preenchimento (cover), só com
    object-position:top center para o rosto não ser cortado.
    Aplica-se aos DOIS barbeiros e à página de perfil do barbeiro.
    O agendamento NÃO é tocado.
@@ -1751,21 +1754,19 @@ section[id]{scroll-margin-top:88px;}
 
 @media (max-width:768px){
   /* ---------- EQUIPE: foto inteira, sem cortar o rosto ---------- */
-  .barbeiro-foto{height:420px;background:var(--bg-1);}
+  .barbeiro-foto{height:auto;aspect-ratio:3/4;background:var(--bg-1);}
   .barbeiro-foto img,
   .barbeiro-foto svg{width:100%;height:100%;object-fit:contain;object-position:center top;background:var(--bg-1);}
   /* Sem zoom no hover no mobile: o zoom voltaria a cortar as bordas. */
   .barbeiro-card:hover .barbeiro-foto img{transform:none;}
 
   /* ---------- PERFIL DO BARBEIRO: foto inteira também ---------- */
-  .perfil-foto-frame{aspect-ratio:auto;max-height:420px;background:var(--bg-1);}
-  .perfil-foto-frame img{width:100%;height:420px;object-fit:contain;object-position:center top;}
+  .perfil-foto-frame{aspect-ratio:3/4;max-height:none;height:auto;background:var(--bg-1);}
+  .perfil-foto-frame img{width:100%;height:100%;object-fit:contain;object-position:center top;}
 }
 
 @media (max-width:520px){
-  .barbeiro-foto{height:380px;}
-  .perfil-foto-frame{max-height:380px;}
-  .perfil-foto-frame img{height:380px;}
+  /* O aspect-ratio 3/4 da regra acima ja vale aqui: sem altura fixa, para nao voltar as barras pretas dos lados. */
 }
 
 /* ===================================================================
