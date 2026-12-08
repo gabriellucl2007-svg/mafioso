@@ -179,10 +179,24 @@ async function renderEquipe() {
 const CONFIG_ESQUELETO_IDS = ["hSegSex", "hSabado", "hDomingo", "ctEndereco", "ctTelefoneLink", "ctInstagramLink"];
 
 function mostrarEsqueletoConfig() {
+  esconderLinksContato();
   CONFIG_ESQUELETO_IDS.forEach(id => {
     const el = document.getElementById(id);
     if (el) el.classList.add("esqueleto", "esqueleto-linha");
   });
+}
+
+// Links de contato ficam escondidos até a config carregar: antes, com
+// href="#", eles estavam visíveis e mortos se o banco falhasse antes
+// do retry. No erro eles continuam escondidos; no sucesso, voltam.
+const CONTATO_LINK_IDS = ["ctTelefoneLink", "ctInstagramLink", "ctWhatsBtn", "ctMapaLink", "ftInstagram"];
+function esconderLinksContato() {
+  CONTATO_LINK_IDS.forEach(id => { const el = document.getElementById(id); if (el) el.style.display = "none"; });
+  const whats = document.getElementById("whatsFlutuante");
+  if (whats) whats.style.display = "none";
+}
+function mostrarLinksContato() {
+  CONTATO_LINK_IDS.forEach(id => { const el = document.getElementById(id); if (el) el.style.display = ""; });
 }
 
 function limparEsqueletoConfig() {
@@ -265,9 +279,11 @@ async function renderConfig() {
   // Sem número configurado, o botão some em vez de ficar morto.
   const whatsFlutuante = document.getElementById("whatsFlutuante");
   if (whatsFlutuante) {
-    if (whatsDigitos) whatsFlutuante.href = `https://wa.me/${whatsDigitos}`;
+    if (whatsDigitos) { whatsFlutuante.href = `https://wa.me/${whatsDigitos}`; whatsFlutuante.style.display = ""; }
     else whatsFlutuante.style.display = "none";
   }
+  // Config carregou: os links de contato voltam a aparecer, agora com os alvos certos.
+  mostrarLinksContato();
   setHref("ctMapaLink", `https://www.google.com/maps/search/?api=1&query=${enderecoUrl}`);
   const mapaFrame = document.getElementById("ctMapaFrame");
   if (mapaFrame) mapaFrame.src = `https://www.google.com/maps?q=${enderecoUrl}&output=embed`;

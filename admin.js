@@ -682,13 +682,23 @@ async function renderRelatorios() {
   const [anoRel, mesRel] = mesAtual.split("-").map(Number);
   const inicioMes = `${mesAtual}-01`;
   const fimMes = mesRel === 12 ? `${anoRel + 1}-01-01` : `${anoRel}-${String(mesRel + 1).padStart(2, "0")}-01`;
-  let doMes;
+  // Busca o mes em paginas de 1000 (limite padrao do Supabase por
+  // consulta): sem isso, um mes com mais de 1000 agendamentos teria
+  // o relatorio truncado em silencio. Soma todas as paginas.
+  let doMes = [];
   try {
-    const { data, error } = await supabase.from("agendamentos")
-      .select("id,data,status,servico,servico_id,barbeiro,barbeiro_id,hora,nome,telefone,email")
-      .gte("data", inicioMes).lt("data", fimMes);
-    if (error) throw error;
-    doMes = data || [];
+    const TAM_PAGINA = 1000;
+    let inicio = 0;
+    for (;;) {
+      const { data, error } = await supabase.from("agendamentos")
+        .select("id,data,status,servico,servico_id,barbeiro,barbeiro_id,hora,nome,telefone,email")
+        .gte("data", inicioMes).lt("data", fimMes)
+        .range(inicio, inicio + TAM_PAGINA - 1);
+      if (error) throw error;
+      doMes = doMes.concat(data || []);
+      if (!data || data.length < TAM_PAGINA) break;
+      inicio += TAM_PAGINA;
+    }
   } catch (e) {
     console.error(e);
     mostrarIndisponivel();
